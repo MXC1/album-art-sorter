@@ -79,16 +79,19 @@ def fetch_saved_albums(access_token):
 
 
 def main():
+    album_names = get_album_names()
+    for name in album_names:
+        print(name)
+
+def get_album_names():
     if not CLIENT_ID or not CLIENT_SECRET:
         print('Missing SPOTIFY_CLIENT_ID or SPOTIFY_CLIENT_SECRET in .env file.')
-        return
+        return []
     print('Starting authentication...')
     auth_code = get_auth_code()
     access_token = get_access_token(auth_code)
     albums = fetch_saved_albums(access_token)
-    for item in albums:
-        album = item.get('album', {})
-        print(album.get('name'))
+    return [item.get('album', {}).get('images')[0].get('url') for item in albums]
 
 if __name__ == '__main__':
     main()
