@@ -1,6 +1,7 @@
 import os
 from PIL import Image, ImageTk
 import tkinter as tk
+import datetime
 
 def load_local_images(image_dir='album_images'):
     """Load images from a local directory."""
@@ -80,14 +81,26 @@ class ImageGridApp(tk.Tk):
         label.pack(fill='both', expand=True)
         self.update_idletasks()
 
-def show_image_grid(image_dir='album_images', image_width=4961, image_height=7016, window_w=1920, window_h=1080):
-    images = load_local_images(image_dir)
+def generate_final_image(images, image_width, image_height):
+    cols, rows, thumb_size = calculate_grid(images, image_width, image_height)
+    grid_img = create_grid_image(images, cols, rows, thumb_size)
+    os.makedirs('grid_images', exist_ok=True)
+    timestamp = datetime.datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
+    filename = f'grid_images/{timestamp}.png'
+    grid_img.save(filename)
+    
+def display_resized_image(images, image_width, image_height, window_w, window_h):
     app = ImageGridApp(images, image_width, image_height, window_w, window_h)
     try:
         app.mainloop()
     except KeyboardInterrupt:
         app.on_close()
         print("Window closed by KeyboardInterrupt.")
+
+def show_image_grid(image_dir='album_images', image_width=4961, image_height=7016, window_w=1920, window_h=1080):
+    images = load_local_images(image_dir)
+    generate_final_image(images, image_width, image_height)
+    display_resized_image(images, image_width, image_height, window_w, window_h)
 
 if __name__ == "__main__":
     show_image_grid()
