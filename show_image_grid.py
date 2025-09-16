@@ -94,8 +94,7 @@ class ImageGridApp(tk.Tk):
         label.pack(fill='both', expand=True)
         self.update_idletasks()
 
-def generate_final_image(images, image_width, image_height):
-    cols, rows, thumb_size = calculate_grid(len(images))
+def generate_final_image(images, image_width, image_height, cols, rows, thumb_size):
     logging.info(f"Generating final image: {rows} rows x {cols} cols, thumb size {thumb_size}")
     grid_img = create_grid_image(images, cols, rows, thumb_size)
     # Add border to ensure exact dimensions
@@ -120,7 +119,8 @@ def display_resized_image(images, image_width, image_height, window_w, window_h)
 
 def show_image_grid(image_dir='album_images', image_width=4961, image_height=7016, window_w=1920, window_h=1080):
     images = load_local_images(image_dir)
-    generate_final_image(images, image_width, image_height)
+    cols, rows, thumb_size = calculate_grid(len(images))
+    generate_final_image(images, image_width, image_height, cols, rows, thumb_size)
     # display_resized_image(images, image_width, image_height, window_w, window_h)
 
 if __name__ == "__main__":
