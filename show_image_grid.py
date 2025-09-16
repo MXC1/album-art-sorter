@@ -2,6 +2,8 @@ import os
 from PIL import Image, ImageTk
 import tkinter as tk
 import datetime
+import logging
+logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s: %(message)s')
 
 def load_local_images(image_dir='album_images'):
     """Load images from a local directory."""
@@ -12,18 +14,49 @@ def load_local_images(image_dir='album_images'):
             img = Image.open(filepath)
             images.append(img)
         except Exception as e:
-            print(f"Failed to load {filepath}: {e}")
+            logging.warning(f"Failed to load {filepath}: {e}")
+    logging.info(f"Loaded {len(images)} images from {image_dir}")
     return images
 
 def calculate_grid(images, screen_width, screen_height):
-    """Calculate grid layout and thumbnail size."""
+    """Calculate grid layout with max 300x300px thumbnails, minimal border."""
     count = len(images)
-    cols = int((screen_width / screen_height * count) ** 0.5)
+    max_thumb_size = 300
+    target_w, target_h = screen_width, screen_height
+    best = None
+    for rows in range(1, count + 1):
+        cols = int((count + rows - 1) // rows)  # ceil division
+        grid_w = cols * max_thumb_size
+        grid_h = rows * max_thumb_size
+        if grid_w > target_w or grid_h > target_h:
+            continue
+        empty_cells = rows * cols - count
+        border_x = target_w - grid_w
+        border_y = target_h - grid_h
+        diff = abs(border_x - border_y)
+        max_border = max(border_x, border_y)
+        # Prefer smallest diff, then smallest max_border, then fewest empty cells
+        if (best is None or
+            diff < best[0] or
+            (diff == best[0] and max_border < best[1]) or
+            (diff == best[0] and max_border == best[1] and empty_cells < best[2])):
+            best = (diff, max_border, empty_cells, rows, cols, border_x, border_y)
+    if best:
+        _, _, empty_cells, rows, cols, border_x, border_y = best
+        logging.info(f"Grid: {rows} rows x {cols} cols, thumb size {max_thumb_size}, border_x {border_x}, border_y {border_y}, empty_cells {empty_cells}")
+        return cols, rows, max_thumb_size
+    # Fallback: use largest possible thumb size that fits
+    cols = int(target_w // max_thumb_size)
     cols = max(1, min(cols, count))
     rows = (count + cols - 1) // cols
-    thumb_w = screen_width // cols
-    thumb_h = screen_height // rows
-    thumb_size = min(thumb_w, thumb_h)
+    thumb_w = target_w // cols
+    thumb_h = target_h // rows
+    thumb_size = min(thumb_w, thumb_h, max_thumb_size)
+    grid_w = cols * thumb_size
+    grid_h = rows * thumb_size
+    border_x = target_w - grid_w
+    border_y = target_h - grid_h
+    logging.info(f"Grid fallback: {rows} rows x {cols} cols, thumb size {thumb_size}, border_x {border_x}, border_y {border_y}")
     return cols, rows, thumb_size
 
 def create_grid_image(images, cols, rows, thumb_size):
@@ -83,11 +116,19 @@ class ImageGridApp(tk.Tk):
 
 def generate_final_image(images, image_width, image_height):
     cols, rows, thumb_size = calculate_grid(images, image_width, image_height)
+    logging.info(f"Generating final image: {rows} rows x {cols} cols, thumb size {thumb_size}")
     grid_img = create_grid_image(images, cols, rows, thumb_size)
+    # Add border to ensure exact dimensions
+    bordered_img = Image.new('RGB', (image_width, image_height), (0, 0, 0))
+    paste_x = (image_width - grid_img.width) // 2
+    paste_y = (image_height - grid_img.height) // 2
+    logging.info(f"Pasting grid at ({paste_x}, {paste_y}) in final image size {image_width}x{image_height}")
+    bordered_img.paste(grid_img, (paste_x, paste_y))
     os.makedirs('grid_images', exist_ok=True)
     timestamp = datetime.datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
     filename = f'grid_images/{timestamp}.png'
-    grid_img.save(filename)
+    bordered_img.save(filename)
+    logging.info(f"Saved grid image to {filename}")
     
 def display_resized_image(images, image_width, image_height, window_w, window_h):
     app = ImageGridApp(images, image_width, image_height, window_w, window_h)
@@ -100,7 +141,7 @@ def display_resized_image(images, image_width, image_height, window_w, window_h)
 def show_image_grid(image_dir='album_images', image_width=4961, image_height=7016, window_w=1920, window_h=1080):
     images = load_local_images(image_dir)
     generate_final_image(images, image_width, image_height)
-    display_resized_image(images, image_width, image_height, window_w, window_h)
+    # display_resized_image(images, image_width, image_height, window_w, window_h)
 
 if __name__ == "__main__":
     show_image_grid()
