@@ -22,5 +22,5 @@ if __name__ == "__main__":
         download_album_images(urls)
 
     cols, rows, thumb_size = calculate_grid(get_number_of_images())
-    sorted_images = load_and_sort_images()
+    sorted_images = load_and_sort_images(cols)
     generate_final_image(sorted_images, 4961, 7016, cols, rows, thumb_size)
