@@ -79,11 +79,11 @@ def fetch_saved_albums(access_token):
 
 
 def main():
-    album_names = get_album_names()
+    album_names = get_album_urls()
     for name in album_names:
         print(name)
 
-def get_album_names():
+def get_album_urls():
     if not CLIENT_ID or not CLIENT_SECRET:
         print('Missing SPOTIFY_CLIENT_ID or SPOTIFY_CLIENT_SECRET in .env file.')
         return []
