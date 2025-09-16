@@ -23,27 +23,45 @@ def calculate_grid(images, screen_width, screen_height):
     count = len(images)
     max_thumb_size = 300
     target_w, target_h = screen_width, screen_height
-    best = None
+    perfect_fit_candidates = []
+    compact_candidates = []
+    min_rows = None
+    min_cols = None
+    # Find all valid grid configs
     for rows in range(1, count + 1):
-        cols = int((count + rows - 1) // rows)  # ceil division
+        if count % rows == 0:
+            cols = count // rows
+            grid_w = cols * max_thumb_size
+            grid_h = rows * max_thumb_size
+            if grid_w <= target_w and grid_h <= target_h:
+                border_x = target_w - grid_w
+                border_y = target_h - grid_h
+                diff = abs(border_x - border_y)
+                perfect_fit_candidates.append((diff, border_x, border_y, rows, cols))
+        # Also collect compact candidates for fallback
+        cols = (count + rows - 1) // rows  # ceil division
         grid_w = cols * max_thumb_size
         grid_h = rows * max_thumb_size
-        if grid_w > target_w or grid_h > target_h:
-            continue
-        empty_cells = rows * cols - count
-        border_x = target_w - grid_w
-        border_y = target_h - grid_h
-        diff = abs(border_x - border_y)
-        max_border = max(border_x, border_y)
-        # Prefer smallest diff, then smallest max_border, then fewest empty cells
-        if (best is None or
-            diff < best[0] or
-            (diff == best[0] and max_border < best[1]) or
-            (diff == best[0] and max_border == best[1] and empty_cells < best[2])):
-            best = (diff, max_border, empty_cells, rows, cols, border_x, border_y)
-    if best:
-        _, _, empty_cells, rows, cols, border_x, border_y = best
-        logging.info(f"Grid: {rows} rows x {cols} cols, thumb size {max_thumb_size}, border_x {border_x}, border_y {border_y}, empty_cells {empty_cells}")
+        if grid_w <= target_w and grid_h <= target_h:
+            if min_rows is None or rows < min_rows or (rows == min_rows and cols < min_cols):
+                min_rows = rows
+                min_cols = cols
+            border_x = target_w - grid_w
+            border_y = target_h - grid_h
+            diff = abs(border_x - border_y)
+            compact_candidates.append((rows, cols, diff, border_x, border_y))
+    if perfect_fit_candidates:
+        # Pick perfect-fit candidate with smallest border diff
+        perfect_fit_candidates.sort()
+        diff, border_x, border_y, rows, cols = perfect_fit_candidates[0]
+        logging.info(f"Grid: {rows} rows x {cols} cols, thumb size {max_thumb_size}, border_x {border_x}, border_y {border_y}")
+        return cols, rows, max_thumb_size
+    # Fallback: pick most compact grid with smallest border diff
+    fallback = [c for c in compact_candidates if c[0] == min_rows and c[1] == min_cols]
+    if fallback:
+        fallback.sort(key=lambda x: x[2])
+        rows, cols, diff, border_x, border_y = fallback[0]
+        logging.info(f"Grid: {rows} rows x {cols} cols, thumb size {max_thumb_size}, border_x {border_x}, border_y {border_y}")
         return cols, rows, max_thumb_size
     # Fallback: use largest possible thumb size that fits
     cols = int(target_w // max_thumb_size)
@@ -54,9 +72,7 @@ def calculate_grid(images, screen_width, screen_height):
     thumb_size = min(thumb_w, thumb_h, max_thumb_size)
     grid_w = cols * thumb_size
     grid_h = rows * thumb_size
-    border_x = target_w - grid_w
-    border_y = target_h - grid_h
-    logging.info(f"Grid fallback: {rows} rows x {cols} cols, thumb size {thumb_size}, border_x {border_x}, border_y {border_y}")
+    logging.info(f"Grid fallback: {rows} rows x {cols} cols, thumb size {thumb_size}")
     return cols, rows, thumb_size
 
 def create_grid_image(images, cols, rows, thumb_size):
