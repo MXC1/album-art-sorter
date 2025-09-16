@@ -66,7 +66,7 @@ def resize_with_letterbox(img, window_w, window_h):
     return final_img
 
 class ImageGridApp(tk.Tk):
-    def __init__(self, images, screen_width=4961, screen_height=7016, window_w=1920, window_h=1080):
+    def __init__(self, images, screen_width, screen_height, window_w=1920, window_h=1080):
         super().__init__()
         self.title("Album Art Grid")
         self.images = images
@@ -117,7 +117,7 @@ def display_resized_image(images, image_width, image_height, window_w, window_h)
         app.on_close()
         print("Window closed by KeyboardInterrupt.")
 
-def show_image_grid(image_dir='album_images', image_width=4961, image_height=7016, window_w=1920, window_h=1080):
+def show_image_grid(image_width, image_height, window_w=1920, window_h=1080, image_dir='album_images'):
     images = load_local_images(image_dir)
     cols, rows, thumb_size = calculate_grid(len(images))
     generate_final_image(images, image_width, image_height, cols, rows, thumb_size)
