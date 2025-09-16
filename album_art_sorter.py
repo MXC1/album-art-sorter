@@ -1,6 +1,6 @@
+from show_image_grid import show_image_grid
 from spotify_client_oauth import get_album_names
 
 if __name__ == "__main__":
-    album_names = get_album_names()
-    for name in album_names:
-        print(name)
+    album_urls = get_album_names()
+    show_image_grid(album_urls)
