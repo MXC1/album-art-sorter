@@ -3,6 +3,7 @@ from PIL import Image, ImageTk
 import tkinter as tk
 import datetime
 import logging
+import math
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s: %(message)s')
 
 def load_local_images(image_dir='album_images'):
@@ -18,62 +19,25 @@ def load_local_images(image_dir='album_images'):
     logging.info(f"Loaded {len(images)} images from {image_dir}")
     return images
 
-def calculate_grid(images, screen_width, screen_height):
+def calculate_grid(N):
     """Calculate grid layout with max 300x300px thumbnails, minimal border."""
-    count = len(images)
-    max_thumb_size = 300
-    target_w, target_h = screen_width, screen_height
-    perfect_fit_candidates = []
-    compact_candidates = []
-    min_rows = None
-    min_cols = None
-    # Find all valid grid configs
-    for rows in range(1, count + 1):
-        if count % rows == 0:
-            cols = count // rows
-            grid_w = cols * max_thumb_size
-            grid_h = rows * max_thumb_size
-            if grid_w <= target_w and grid_h <= target_h:
-                border_x = target_w - grid_w
-                border_y = target_h - grid_h
-                diff = abs(border_x - border_y)
-                perfect_fit_candidates.append((diff, border_x, border_y, rows, cols))
-        # Also collect compact candidates for fallback
-        cols = (count + rows - 1) // rows  # ceil division
-        grid_w = cols * max_thumb_size
-        grid_h = rows * max_thumb_size
-        if grid_w <= target_w and grid_h <= target_h:
-            if min_rows is None or rows < min_rows or (rows == min_rows and cols < min_cols):
-                min_rows = rows
-                min_cols = cols
-            border_x = target_w - grid_w
-            border_y = target_h - grid_h
-            diff = abs(border_x - border_y)
-            compact_candidates.append((rows, cols, diff, border_x, border_y))
-    if perfect_fit_candidates:
-        # Pick perfect-fit candidate with smallest border diff
-        perfect_fit_candidates.sort()
-        diff, border_x, border_y, rows, cols = perfect_fit_candidates[0]
-        logging.info(f"Grid: {rows} rows x {cols} cols, thumb size {max_thumb_size}, border_x {border_x}, border_y {border_y}")
-        return cols, rows, max_thumb_size
-    # Fallback: pick most compact grid with smallest border diff
-    fallback = [c for c in compact_candidates if c[0] == min_rows and c[1] == min_cols]
-    if fallback:
-        fallback.sort(key=lambda x: x[2])
-        rows, cols, diff, border_x, border_y = fallback[0]
-        logging.info(f"Grid: {rows} rows x {cols} cols, thumb size {max_thumb_size}, border_x {border_x}, border_y {border_y}")
-        return cols, rows, max_thumb_size
-    # Fallback: use largest possible thumb size that fits
-    cols = int(target_w // max_thumb_size)
-    cols = max(1, min(cols, count))
-    rows = (count + cols - 1) // cols
-    thumb_w = target_w // cols
-    thumb_h = target_h // rows
-    thumb_size = min(thumb_w, thumb_h, max_thumb_size)
-    grid_w = cols * thumb_size
-    grid_h = rows * thumb_size
-    logging.info(f"Grid fallback: {rows} rows x {cols} cols, thumb size {thumb_size}")
-    return cols, rows, thumb_size
+    target_ratio = 1.414  # √2
+    
+    best = None
+    min_diff = float("inf")
+    
+    for cols in range(1, N+1):
+        rows = math.ceil(N / cols)  # minimum rows to fit N images
+        ratio = rows / cols
+        diff = abs(ratio - target_ratio)
+        
+        # Choose best by: (1) closeness to ratio, (2) fewer empty cells
+        empty = cols * rows - N
+        if diff < min_diff or (diff == min_diff and empty < best[2]):
+            best = (cols, rows, empty)
+            min_diff = diff
+    
+    return best[0], best[1], 300
 
 def create_grid_image(images, cols, rows, thumb_size):
     """Create a large grid image from thumbnails."""
@@ -121,7 +85,7 @@ class ImageGridApp(tk.Tk):
         if not self.images:
             tk.Label(self, text="No images to display.").pack()
             return
-        cols, rows, thumb_size = calculate_grid(self.images, self.screen_width, self.screen_height)
+        cols, rows, thumb_size = calculate_grid(len(self.images))
         grid_img = create_grid_image(self.images, cols, rows, thumb_size)
         final_img = resize_with_letterbox(grid_img, self.window_w, self.window_h)
         tk_img = ImageTk.PhotoImage(final_img)
@@ -131,7 +95,7 @@ class ImageGridApp(tk.Tk):
         self.update_idletasks()
 
 def generate_final_image(images, image_width, image_height):
-    cols, rows, thumb_size = calculate_grid(images, image_width, image_height)
+    cols, rows, thumb_size = calculate_grid(len(images))
     logging.info(f"Generating final image: {rows} rows x {cols} cols, thumb size {thumb_size}")
     grid_img = create_grid_image(images, cols, rows, thumb_size)
     # Add border to ensure exact dimensions
