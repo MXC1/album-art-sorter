@@ -61,7 +61,11 @@ class ImageGridApp(tk.Tk):
         self.window_w = window_w
         self.window_h = window_h
         self.attributes('-fullscreen', True)
+        self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.display_images()
+
+    def on_close(self):
+        self.destroy()
 
     def display_images(self):
         if not self.images:
@@ -79,7 +83,11 @@ class ImageGridApp(tk.Tk):
 def show_image_grid(image_dir='album_images', image_width=4961, image_height=7016, window_w=1920, window_h=1080):
     images = load_local_images(image_dir)
     app = ImageGridApp(images, image_width, image_height, window_w, window_h)
-    app.mainloop()
+    try:
+        app.mainloop()
+    except KeyboardInterrupt:
+        app.on_close()
+        print("Window closed by KeyboardInterrupt.")
 
 if __name__ == "__main__":
     show_image_grid()
